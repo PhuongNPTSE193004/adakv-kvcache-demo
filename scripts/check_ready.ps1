@@ -80,7 +80,7 @@ if (-not $dirty) {
 } elseif ($beforeAi) {
     Show-Check 'Co thay doi chua commit' 'warn' ($dirty -join '; ')
 } else {
-    Show-Check 'Co thay doi chua commit - chay bay gio se chi dat PATCHED' 'fail' 'git add trainDemo.py ; git commit ; git push'
+    Show-Check 'Co thay doi chua commit - chay bay gio se chi dat PATCHED' 'fail' 'git add trainDemo.py eda.ipynb ; git commit ; git push'
 }
 
 if (-not $beforeAi) {

@@ -58,8 +58,9 @@ git remote set-url origin https://github.com/<tai-khoan-cua-ban>/<ten-repo>.git
    - **Chặng 2** — Khai báo bối cảnh + khóa `H1` (`copy/1_*.txt`, `copy/2_*.txt`).
    - **Chặng 3** — Nhờ AI điền hàm (`copy/3_*.txt`), tự đổi `n_estimators=100`, rồi:
      ```powershell
-     git add trainDemo.py
+     git add trainDemo.py eda.ipynb
      ```
+     *(Thêm `eda.ipynb` vì chạy notebook ở Chặng 1 đã làm file này thay đổi — thiếu nó thì thư mục chưa sạch, lượt chạy chỉ đạt `PATCHED`.)*
      ```powershell
      git commit -m "feat: implement RandomForest 5-seed benchmark in trainDemo.py"
      ```
