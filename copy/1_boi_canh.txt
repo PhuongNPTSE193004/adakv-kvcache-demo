@@ -1,5 +1,5 @@
 KHOẢNG TRỐNG NGHIÊN CỨU:
-Khám phá ban đầu cho thấy mô hình cơ sở Decision Tree khi dự đoán giá nhà chỉ đạt chỉ số r2_score quanh mức 0.62 (5 lần chạy), và chưa có đánh giá nào kiểm chứng mô hình thay thế qua nhiều lần chạy với quy trình chống rò rỉ dữ liệu.
+Khám phá ban đầu cho thấy mô hình cơ sở Decision Tree khi dự đoán giá nhà chỉ đạt chỉ số r2_score quanh mức 0.62 (5 lần chạy). Trong đề tài này, chưa có đánh giá nào kiểm chứng mô hình thay thế qua nhiều lần chạy với quy trình chống rò rỉ dữ liệu.
 
 MÃ RQ: RQ-01
 
