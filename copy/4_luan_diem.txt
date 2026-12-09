@@ -1,0 +1,5 @@
+Trên tập kiểm thử độc lập gồm 4.128 mẫu giá nhà (tách tập trước khi chuẩn hóa để chống rò rỉ dữ liệu), mô hình Random Forest đạt chỉ số R² trung bình 0.8044 qua 5 lần chạy ngẫu nhiên (sai số trung bình 32.972 USD/căn), vượt mô hình cơ sở Decision Tree (R² = 0.6193, sai số 45.459 USD/căn).
+
+GIẢ THUYẾT KIỂM CHỨNG: H1
+CON SỐ ĐÁNH DẤU: 0.8044  với cách đọc  = (làm tròn)
+SỐ LIỆU CHÍNH: r2_score = 0.8044 (bấm "Đặt làm số liệu chính")

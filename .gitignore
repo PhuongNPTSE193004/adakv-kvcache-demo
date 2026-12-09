@@ -1,0 +1,14 @@
+# Ket qua sinh ra moi lan chay (de thu muc luon "sach" truoc luot chay chinh thuc)
+housing_results.png
+
+# Cau hinh ClaimTrace do `claimtrace init` tao ra - CHUA API KEY, khong bao gio commit
+.env
+.claimtrace.json
+.agents/
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+venv/
+.venv/

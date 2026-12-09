@@ -1,0 +1,7 @@
+KHOẢNG TRỐNG NGHIÊN CỨU:
+Khám phá ban đầu cho thấy mô hình cơ sở Decision Tree khi dự đoán giá nhà chỉ đạt chỉ số r2_score quanh mức 0.62 (5 lần chạy), và chưa có đánh giá nào kiểm chứng mô hình thay thế qua nhiều lần chạy với quy trình chống rò rỉ dữ liệu.
+
+MÃ RQ: RQ-01
+
+CÂU HỎI NGHIÊN CỨU:
+Khi áp dụng quy trình chống rò rỉ dữ liệu, mô hình Random Forest có đạt chỉ số r2_score trung bình lớn hơn 0.78, vượt mô hình cơ sở Decision Tree và ổn định qua 5 lần chạy trên tập kiểm thử giá nhà hay không?
