@@ -12,3 +12,5 @@ __pycache__/
 .ipynb_checkpoints/
 venv/
 .venv/
+housing_results.png
+housing_results.png
