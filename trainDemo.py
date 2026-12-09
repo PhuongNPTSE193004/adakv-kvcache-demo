@@ -22,17 +22,8 @@ def run_random_forest_benchmark(X_train_scaled, X_test_scaled, y_train, y_test, 
     (giữ nguyên đơn vị gốc của `y_test`, chưa nhân 100_000),
     rồi trả về bộ 3: `(rf_r2, rf_mae, last_rf_preds)`.
     """
-    rf_r2, rf_mae = [], []
-    last_rf_preds = None
-    for s in seeds:
-        model = RandomForestRegressor(
-            n_estimators=100, max_depth=16, random_state=s, n_jobs=-1
-        )
-        model.fit(X_train_scaled, y_train)
-        last_rf_preds = model.predict(X_test_scaled)
-        rf_r2.append(r2_score(y_test, last_rf_preds))
-        rf_mae.append(mean_absolute_error(y_test, last_rf_preds))
-    return rf_r2, rf_mae, last_rf_preds
+    # TODO (AI): Thay thế dòng dưới bằng vòng lặp huấn luyện RandomForestRegressor qua `seeds`
+    raise NotImplementedError("TODO: Điền code huấn luyện RandomForestRegressor tại đây")
 
 
 def main() -> None:
