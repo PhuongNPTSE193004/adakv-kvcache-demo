@@ -19,3 +19,5 @@ def compute_retention_budget(head_entropy: float, threshold: float = 1.2) -> flo
 
 if __name__ == "__main__":
     print("AdaKV config:", DEFAULT_CONFIG)
+
+# Live state mutation demo 2026-12-09 20:20:05 +07:00
