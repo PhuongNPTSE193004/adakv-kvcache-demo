@@ -1,3 +1,0 @@
-Hãy hoàn thiện hàm run_random_forest_benchmark trong trainDemo.py theo đúng docstring: huấn luyện RandomForestRegressor(n_estimators=50, max_depth=16, random_state=s, n_jobs=-1) qua từng seed trong `seeds`, tính `r2_score` và `mean_absolute_error` trên `y_test` (giữ nguyên đơn vị gốc, chưa nhân 100_000), rồi trả về `(rf_r2, rf_mae, last_rf_preds)`. Không sửa phần còn lại của file.
-
-(Sau khi AI điền xong: tự tay đổi n_estimators=50 thành n_estimators=100, Ctrl+S.)

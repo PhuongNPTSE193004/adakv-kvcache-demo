@@ -1,134 +1,155 @@
+import argparse
+import json
+import os
 import statistics
+from pathlib import Path
+
+# Không để transformers tải "kernel" từ Hugging Face giữa lúc huấn luyện: mất mạng là cả lượt chạy hỏng.
+os.environ["USE_HUB_KERNELS"] = "NO"
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_absolute_error, r2_score
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
-from sklearn.tree import DecisionTreeRegressor
+from datasets import Dataset, load_dataset
+from setfit import SetFitModel, Trainer, TrainingArguments
+from sklearn.metrics import accuracy_score
 
 import claimtrace
 
+# ==================== CẤU HÌNH (theo mã nguồn chính thức của bài SetFit) ====================
+MODEL_NAME = "sentence-transformers/paraphrase-mpnet-base-v2"  # mô hình SetFit-MPNet trong Bảng 2
+NUM_SHOTS = 8                    # 8 câu mỗi nhãn
+NUM_ITERATIONS = 10              # nhà nghiên cứu sẽ tự chỉnh thành 20 như bài báo
+BATCH_SIZE = 16
+MAX_SEQ_LENGTH = 256
+SEEDS = list(range(10))          # 10 bộ mẫu ngẫu nhiên: 0..9
+T_95_DF9 = 2.262                 # hệ số Student cho khoảng tin cậy 95% với 10 cặp
+SOURCE_DOI = {
+    "SetFit/CR": "10.1145/1014052.1014073",
+    "SetFit/sst2": "10.18653/v1/D13-1170",
+}
+# ============================================================================================
 
-def run_random_forest_benchmark(X_train_scaled, X_test_scaled, y_train, y_test, seeds):
+
+def sample_few_shot(df: pd.DataFrame, seed: int) -> pd.DataFrame:
+    """Rút 8 câu mỗi nhãn, giống hàm create_samples của tác giả SetFit."""
+    parts = [
+        df[df["label"] == c].sample(NUM_SHOTS, random_state=seed, replace=False)
+        for c in df["label"].unique()
+    ]
+    return pd.concat(parts)
+
+
+def load_model() -> SetFitModel:
+    model = SetFitModel.from_pretrained(MODEL_NAME)
+    model.model_body.max_seq_length = MAX_SEQ_LENGTH
+    return model
+
+
+def predict_frozen(shot_df: pd.DataFrame, texts: list[str]) -> list[int]:
+    """Mốc đối chứng: giữ nguyên mô hình, chỉ học lớp phân loại trên 16 câu."""
+    model = load_model()
+    model.fit(shot_df["text"].tolist(), shot_df["label"].tolist(), num_epochs=1)
+    return [int(p) for p in model.predict(texts)]
+
+
+def predict_finetuned(shot_df: pd.DataFrame, texts: list[str]) -> list[int]:
     """
-    [AI PLACEHOLDER]
-    Huấn luyện mô hình đề xuất RandomForestRegressor qua từng seed trong `seeds`
-    (max_depth=16, random_state=s, n_jobs=-1; số cây `n_estimators` do nhà nghiên cứu chốt),
-    tính `r2_score(y_test, preds)` và `mean_absolute_error(y_test, preds)`
-    (giữ nguyên đơn vị gốc của `y_test`, chưa nhân 100_000),
-    rồi trả về bộ 3: `(rf_r2, rf_mae, last_rf_preds)`.
+    [AI PLACEHOLDER] SetFit đầy đủ: tinh chỉnh mô hình rồi học lớp phân loại trên CÙNG 16 câu.
+    1. Đổi shot_df[["text", "label"]] sang Dataset.from_pandas(..., preserve_index=False).
+    2. Nạp mô hình bằng load_model().
+    3. Huấn luyện bằng Trainer với TrainingArguments(batch_size=BATCH_SIZE, num_epochs=1,
+       num_iterations=NUM_ITERATIONS, report_to="none").
+    4. Trả về list[int] dự đoán cho `texts`.
     """
-    # TODO (AI): Thay thế dòng dưới bằng vòng lặp huấn luyện RandomForestRegressor qua `seeds`
-    raise NotImplementedError("TODO: Điền code huấn luyện RandomForestRegressor tại đây")
+    raise NotImplementedError("TODO: điền code huấn luyện SetFit tại đây")
+
+
+def evaluate(train_df: pd.DataFrame, test_df: pd.DataFrame, seeds: list[int]):
+    texts, labels = test_df["text"].tolist(), test_df["label"].tolist()
+    frozen, tuned = [], []
+    for s in seeds:
+        shot_df = sample_few_shot(train_df, s)
+        frozen.append(accuracy_score(labels, predict_frozen(shot_df, texts)))
+        tuned.append(accuracy_score(labels, predict_finetuned(shot_df, texts)))
+        print(f"  split {s}: frozen = {frozen[-1]:.4f} | finetuned = {tuned[-1]:.4f}", flush=True)
+    return frozen, tuned
+
+
+def draw(frozen, tuned, title: str, path: str) -> None:
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.0))
+    means = [statistics.mean(frozen), statistics.mean(tuned)]
+    axes[0].bar(["Frozen encoder", "SetFit (fine-tuned)"], means,
+                yerr=[statistics.stdev(frozen), statistics.stdev(tuned)], capsize=6,
+                color=["#94a3b8", "#4f46e5"])
+    axes[0].set_ylim(0.4, 1.0)
+    axes[0].set_ylabel("Mean accuracy over 10 splits")
+    axes[0].set_title(title)
+    for i, v in enumerate(means):
+        axes[0].text(i, 0.43, f"{v:.4f}", ha="center", color="white", fontweight="bold")
+    axes[1].plot(SEEDS, frozen, "o--", color="#64748b", label="Frozen encoder")
+    axes[1].plot(SEEDS, tuned, "s-", color="#4f46e5", label="SetFit (fine-tuned)")
+    axes[1].set_ylim(0.4, 1.0)
+    axes[1].set_xticks(SEEDS)
+    axes[1].set_xlabel("Training split")
+    axes[1].set_title("Same 16 sentences per split")
+    axes[1].legend(loc="lower right")
+    plt.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
 
 
 def main() -> None:
-    df = pd.read_csv("housing.csv")
-    X = df.drop(columns=["price"])
-    y = df["price"]  # đơn vị: 100.000 USD
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dataset", default="SetFit/CR", choices=list(SOURCE_DOI))
+    parser.add_argument("--split", default="test", choices=["test", "validation"])
+    parser.add_argument("--check", type=int, default=0, metavar="N",
+                        help="Chỉ chạy lại N bộ mẫu đầu và đối chiếu với kết quả đã lưu (không ghi lên ClaimTrace)")
+    opts = parser.parse_args()
 
-    # Tách 80/20 (16.512 train / 4.128 test) TRƯỚC khi chuẩn hóa -> chống rò rỉ dữ liệu
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42
-    )
-    scaler = StandardScaler()
-    X_train_scaled = scaler.fit_transform(X_train)
-    X_test_scaled = scaler.transform(X_test)
+    tag = f"{opts.dataset.split('/')[-1].lower()}_{opts.split}"
+    data = load_dataset(opts.dataset)
+    train_df, test_df = data["train"].to_pandas(), data[opts.split].to_pandas()
+    results_file = Path(f"results_{tag}.json")
 
-    seeds = [42, 43, 44, 45, 46]
+    if opts.check:
+        saved = json.loads(results_file.read_text(encoding="utf-8"))
+        frozen, tuned = evaluate(train_df, test_df, SEEDS[:opts.check])
+        for s, f, t in zip(SEEDS, frozen, tuned):
+            same = abs(f - saved["frozen"][s]) < 1e-9 and abs(t - saved["tuned"][s]) < 1e-9
+            print(f"split {s}: da luu = {saved['frozen'][s]:.4f} / {saved['tuned'][s]:.4f} -> {'TRUNG KHOP' if same else 'KHAC'}")
+        return
 
+    snapshot = f"{tag}_snapshot.csv"
+    test_df.to_csv(snapshot, index=False)
+    official = opts.dataset == "SetFit/CR"
     with claimtrace.start_run(
-        name="housing-benchmark",
-        group="proposed_rf_5_seeds",
-        hypothesis_id="H1",
+        name=f"setfit-{tag}-8shot",
+        group="official_cr_10_splits" if official else "pilot_sst2_10_splits",
+        hypothesis_id="H1" if official else None,
     ) as run:
-        run.use_dataset("housing.csv", source_doi="10.1016/S0167-7152(96)00140-X")
+        run.use_dataset(snapshot, source_doi=SOURCE_DOI[opts.dataset])
+        frozen, tuned = evaluate(train_df, test_df, SEEDS)
+        gains = [t - f for f, t in zip(frozen, tuned)]
+        mean_f, mean_t, mean_g = map(statistics.mean, (frozen, tuned, gains))
+        half = T_95_DF9 * statistics.stdev(gains) / len(gains) ** 0.5
+        majority = test_df["label"].value_counts(normalize=True).max()
 
-        # 1. Mô hình cơ sở (Baseline): Decision Tree qua 5 seeds
-        dt_r2, dt_mae = [], []
-        for s in seeds:
-            preds_dt = DecisionTreeRegressor(random_state=s).fit(X_train_scaled, y_train).predict(X_test_scaled)
-            dt_r2.append(r2_score(y_test, preds_dt))
-            dt_mae.append(mean_absolute_error(y_test, preds_dt))
-        mean_dt_r2 = sum(dt_r2) / len(dt_r2)
-        mean_dt_mae_usd = (sum(dt_mae) / len(dt_mae)) * 100_000
+        common = dict(dataset_split=opts.split.upper(), sample_size_n=len(test_df))
+        run.log_metric("accuracy", round(mean_t, 4), scale_unit="RATIO_0_1", raw_values=tuned, **common)
+        run.log_metric("frozen_accuracy", round(mean_f, 4), scale_unit="RATIO_0_1", raw_values=frozen, **common)
+        run.log_metric("finetune_gain", round(mean_g, 4), scale_unit="RAW_FLOAT", raw_values=gains, **common)
 
-        # 2. Mô hình đề xuất (Proposed): Random Forest qua 5 seeds (điền vào placeholder ở trên)
-        rf_r2, rf_mae, last_rf_preds = run_random_forest_benchmark(
-            X_train_scaled, X_test_scaled, y_train, y_test, seeds
-        )
-        mean_rf_r2 = sum(rf_r2) / len(rf_r2)
-        mean_rf_mae_usd = (sum(rf_mae) / len(rf_mae)) * 100_000
-        dt_cv_percent = statistics.stdev(dt_r2) / mean_dt_r2 * 100
-        rf_cv_percent = statistics.stdev(rf_r2) / mean_rf_r2 * 100
+        figure = f"setfit_{tag}.png"
+        draw(frozen, tuned, f"{opts.dataset} {opts.split}, 8-shot (N={len(test_df)})", figure)
+        run.log_figure(figure, name=f"Fine-tuned vs. frozen encoder on {opts.dataset} (10 splits)")
 
-        # 3. Ghi số liệu chính thức (kèm 5 seeds) gắn thẳng với Git CodeVersion
-        run.log_metric(
-            "r2_score",
-            round(mean_rf_r2, 4),
-            dataset_split="TEST",
-            sample_size_n=len(y_test),
-            scale_unit="RATIO_0_1",
-            raw_values=rf_r2,
-        )
-        run.log_metric(
-            "baseline_dt_r2",
-            round(mean_dt_r2, 4),
-            dataset_split="TEST",
-            sample_size_n=len(y_test),
-            scale_unit="RATIO_0_1",
-            raw_values=dt_r2,
-        )
-        # Sai số tiền (USD/căn) — bằng chứng cho con số 32.972 / 45.459 USD nêu trong câu Claim
-        run.log_metric(
-            "mae_usd",
-            round(mean_rf_mae_usd),
-            dataset_split="TEST",
-            sample_size_n=len(y_test),
-            scale_unit="USD",
-            raw_values=[m * 100_000 for m in rf_mae],
-        )
-        run.log_metric(
-            "baseline_dt_mae_usd",
-            round(mean_dt_mae_usd),
-            dataset_split="TEST",
-            sample_size_n=len(y_test),
-            scale_unit="USD",
-            raw_values=[m * 100_000 for m in dt_mae],
-        )
-
-        # 4. Biểu đồ 2 khung: So sánh R2 & Giá nhà thật vs. Giá AI dự đoán
-        fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
-        axes[0].bar(
-            ["Decision Tree\n(Baseline)", "Random Forest\n(Proposed)"],
-            [mean_dt_r2, mean_rf_r2],
-            color=["#94a3b8", "#4f46e5"],
-        )
-        axes[0].set_ylim(0.5, 0.9)
-        axes[0].set_ylabel("Mean R² Score (5 seeds)")
-        axes[0].set_title("So sánh R²: Baseline vs. Proposed")
-        for idx, val in enumerate([mean_dt_r2, mean_rf_r2]):
-            axes[0].text(idx, val + 0.01, f"{val:.4f}", ha="center", fontweight="bold")
-
-        axes[1].scatter(y_test * 100, last_rf_preds * 100, alpha=0.2, s=10, color="#4f46e5")
-        axes[1].plot([0, 500], [0, 500], "r--", lw=1.5, label="Dự đoán hoàn hảo")
-        axes[1].set_xlabel("Giá nhà thật (nghìn USD)")
-        axes[1].set_ylabel("Giá AI dự đoán (nghìn USD)")
-        axes[1].set_title(f"Giá thật vs. Dự đoán (MAE ≈ {mean_rf_mae_usd:,.0f} USD)")
-        axes[1].legend()
-        plt.tight_layout()
-        fig.savefig("housing_results.png", dpi=150)
-        plt.close(fig)
-
-        run.log_figure("housing_results.png", name="So sánh R2 & Dự đoán giá nhà")
-
-        print(f"Baseline Decision Tree (5 seeds): R2 = {mean_dt_r2:.4f} | MAE = {mean_dt_mae_usd:,.0f} USD | CV% = {dt_cv_percent:.2f}%")
-        print(f"Proposed Random Forest (5 seeds): R2 = {mean_rf_r2:.4f} | MAE = {mean_rf_mae_usd:,.0f} USD | CV% = {rf_cv_percent:.2f}%")
-        print(f"Cải thiện: +{mean_rf_r2 - mean_dt_r2:.4f} R2 | Giảm sai số {mean_dt_mae_usd - mean_rf_mae_usd:,.0f} USD/căn (N={len(y_test):,})")
+        results_file.write_text(json.dumps({"frozen": frozen, "tuned": tuned}), encoding="utf-8")
+        print(f"Luon doan nhan dong nhat : {majority:.4f}")
+        print(f"Frozen encoder           : {mean_f:.4f} +- {statistics.stdev(frozen):.4f}")
+        print(f"SetFit (fine-tuned)      : {mean_t:.4f} +- {statistics.stdev(tuned):.4f}")
+        print(f"Chenh lech tung cap      : {mean_g:+.4f} | khoang tin cay 95% [{mean_g - half:+.4f}, {mean_g + half:+.4f}] (N={len(test_df)})")
 
 
 if __name__ == "__main__":
