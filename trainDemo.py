@@ -20,7 +20,7 @@ import claimtrace
 # ==================== CẤU HÌNH (theo mã nguồn chính thức của bài SetFit) ====================
 MODEL_NAME = "sentence-transformers/paraphrase-mpnet-base-v2"  # mô hình SetFit-MPNet trong Bảng 2
 NUM_SHOTS = 8                    # 8 câu mỗi nhãn
-NUM_ITERATIONS = 10              # nhà nghiên cứu sẽ tự chỉnh thành 20 như bài báo
+NUM_ITERATIONS = 20              # nhà nghiên cứu sẽ tự chỉnh thành 20 như bài báo
 BATCH_SIZE = 16
 MAX_SEQ_LENGTH = 256
 SEEDS = list(range(10))          # 10 bộ mẫu ngẫu nhiên: 0..9
@@ -63,7 +63,17 @@ def predict_finetuned(shot_df: pd.DataFrame, texts: list[str]) -> list[int]:
        num_iterations=NUM_ITERATIONS, report_to="none").
     4. Trả về list[int] dự đoán cho `texts`.
     """
-    raise NotImplementedError("TODO: điền code huấn luyện SetFit tại đây")
+    train_ds = Dataset.from_pandas(shot_df[["text", "label"]], preserve_index=False)
+    model = load_model()
+    args = TrainingArguments(
+        batch_size=BATCH_SIZE,
+        num_epochs=1,
+        num_iterations=NUM_ITERATIONS,
+        report_to="none",
+    )
+    trainer = Trainer(model=model, args=args, train_dataset=train_ds)
+    trainer.train()
+    return [int(p) for p in model.predict(texts)]
 
 
 def evaluate(train_df: pd.DataFrame, test_df: pd.DataFrame, seeds: list[int]):
